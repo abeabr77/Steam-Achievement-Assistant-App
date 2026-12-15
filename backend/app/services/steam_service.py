@@ -4,6 +4,7 @@ from app.core.config import STEAM_API_KEY, STEAM_ID
 
 STEAM_API_URL = "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/"
 STEAM_CHECK_URL = "https://api.steampowered.com/IPlayerService/GetSteamLevel/v1/"
+STEAM_GAME_ACHIEVEMENTS = "https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1"
 
 def get_owned_games(steam_id: str):
     params = {
@@ -13,9 +14,6 @@ def get_owned_games(steam_id: str):
         "Include_played_free_games": True
     }
 
-    print("API key?:", bool(STEAM_API_KEY))
-    print("Key length", len(STEAM_API_KEY))
-    print("Key is empty:", not bool(STEAM_API_KEY))
     try: 
         response = httpx.get(
             STEAM_API_URL,
@@ -27,7 +25,9 @@ def get_owned_games(steam_id: str):
         print("steam response:", response.text[:500])
 
         response.raise_for_status()
-        return response.json()
+        data = response.json() # converts the json response into a dict
+        return extract_game_info(data)
+        #return response.json()
 
     except httpx.TimeoutException:
         raise Exception("Request to steam api timed out.")
@@ -37,6 +37,45 @@ def get_owned_games(steam_id: str):
 
     except httpx.RequestError:
         raise Exception("Unable to connect to steam api.")
+
+def extract_game_info(data):
+    games = []
+
+    for game in data.get("response", {}).get("games", []):
+        games.append({
+            "appid": game["appid"],
+            "name": game["name"],
+            "playtime_forever": game.get("playtime_forever", 0) #default to 0 if no playtime
+        })
+
+    return games    
+
+def check_achievements(steam_id: str, appid: int):
+    params = {
+        "key": STEAM_API_KEY,
+        "steamid": steam_id,
+        "appid": appid
+    }
+
+    try:
+        response = httpx.get(
+            STEAM_GAME_ACHIEVEMENTS,
+            params=params,
+            timeout=10.0
+        )
+
+        response.raise_for_status()
+        return response.json()
+
+    except httpx.TimeoutException:
+        raise Exception("Request to Steam API timed out.")
+
+    except httpx.HTTPStatusError as error:
+        raise Exception(f"Steam API returned status {error.response.status_code}.")
+
+    except httpx.RequestError:
+        raise Exception("Unable to connect to Steam API")
+
 
 def check_steam_key():
 
@@ -56,7 +95,7 @@ def check_steam_key():
         return response.json()
 
     except httpx.TimeoutException:
-            raise Exception("Request to steam api timed out.")
+        raise Exception("Request to steam api timed out.")
     
     except httpx.HTTPStatusError as error:
         raise Exception(f"steam api returned status {error.response.status_code}.")
