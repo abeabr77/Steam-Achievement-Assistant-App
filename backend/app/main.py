@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from app.core.config import STEAM_API_KEY
-from app.services.steam_service import get_owned_games, check_steam_key, check_achievements
+from app.services.steam_service import get_owned_games, check_steam_key, get_game_achievements, get_schema_for_game
 
 
 app = FastAPI(
@@ -22,8 +22,13 @@ def get_games():
 
 @app.get("/steam/achievements/{steam_id}/{appid}")
 def get_achievements():
-    achievements = check_achievements(steam_id, appid)
+    achievements = get_game_achievements(steam_id, appid)
     return achievements
+
+@app.get("/steam/schema/{appid}")
+def get_schema():
+    schema = get_schema_for_game(appid)
+    return schema
 
 @app.get("/check/")
 def check_key():
